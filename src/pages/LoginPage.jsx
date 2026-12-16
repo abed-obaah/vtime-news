@@ -103,12 +103,12 @@ export default function LoginPage() {
                 </form>
 
                 {/* Demo credentials */}
-                <div className="mt-6 p-4 bg-info/5 border border-info/20 rounded-xl text-xs text-text-muted">
+                {/* <div className="mt-6 p-4 bg-info/5 border border-info/20 rounded-xl text-xs text-text-muted">
                     <p className="font-semibold text-info mb-1">Seeded Accounts</p>
                     <p><strong>Admin:</strong> admin@pulsenews.com / admin123</p>
                     <p><strong>Editor:</strong> editor@pulsenews.com / editor123</p>
                     <p><strong>Reader:</strong> user@pulsenews.com / user123</p>
-                </div>
+                </div> */}
             </div>
         </div>
     );
