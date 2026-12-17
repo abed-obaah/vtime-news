@@ -43,6 +43,8 @@ import AdminAnalytics from '@/pages/admin/AdminAnalytics';
 import AdminAnnouncements from '@/pages/admin/AdminAnnouncements';
 import AdminFeedback from '@/pages/admin/AdminFeedback';
 import AdminLiveStreams from '@/pages/admin/AdminLiveStreams';
+import AdminForexCalendar from '@/pages/admin/AdminForexCalendar';
+import AdminSubscription from '@/pages/admin/AdminSubscription';
 
 function PublicLayout() {
     return (
@@ -173,6 +175,8 @@ export default function App() {
                                 <Route path="users" element={<AdminUsers />} />
                                 <Route path="comments" element={<AdminComments />} />
                                 <Route path="live" element={<AdminLiveStreams />} />
+                                <Route path="forex-calendar" element={<AdminForexCalendar />} />
+                                <Route path="subscription" element={<AdminSubscription />} />
                                 <Route path="ads" element={<AdminAds />} />
                                 <Route path="analytics" element={<AdminAnalytics />} />
                                 <Route path="announcements" element={<AdminAnnouncements />} />

@@ -80,3 +80,29 @@ export function ForexMarketOverview({ className = '' }) {
         />
     );
 }
+
+/**
+ * Upcoming medium- and high-impact economic events for the currencies above,
+ * with previous, forecast and actual figures. Times show in the reader's own
+ * time zone.
+ */
+export function ForexEconomicCalendar({ height = 390, className = '' }) {
+    const { darkMode } = useTheme();
+
+    return (
+        <TradingViewEmbed
+            widget="events"
+            height={height}
+            className={className}
+            config={{
+                colorTheme: darkMode ? 'dark' : 'light',
+                isTransparent: true,
+                width: '100%',
+                height,
+                locale: 'en',
+                importanceFilter: '0,1',
+                countryFilter: 'us,eu,gb,jp,ch,au,ca,nz,cn',
+            }}
+        />
+    );
+}

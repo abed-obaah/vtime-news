@@ -11,12 +11,12 @@ export default function CreatePost() {
     const handleSubmit = async ({ payload, status }) => {
         if (!payload.title || payload.title.length < 3) {
             setNotice({ tone: 'error', text: 'Give the story a headline first.' });
-            return;
+            return null;
         }
 
         if (!payload.content?.trim()) {
             setNotice({ tone: 'error', text: 'The story needs a body before it can be saved.' });
-            return;
+            return null;
         }
 
         setSubmitting(true);
@@ -30,7 +30,7 @@ export default function CreatePost() {
                 { replace: true }
             );
 
-            return result;
+            return result.data;
         } catch (err) {
             setNotice({ tone: 'error', text: normalizeError(err).message });
             return null;

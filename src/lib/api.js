@@ -154,6 +154,7 @@ export const publicApi = {
     adImpression: (id) => post(`/ads/${id}/impression`),
     adClick: (id) => post(`/ads/${id}/click`),
     announcements: () => get('/announcements'),
+    features: () => get('/features'),
     tags: () => get('/tags'),
     sendFeedback: (payload) => post('/feedback', payload),
 };
@@ -231,6 +232,10 @@ export const adminApi = {
     replyFeedback: (id, reply) => post(`/admin/feedback/${id}/reply`, { reply }),
     resolveFeedback: (id) => post(`/admin/feedback/${id}/resolve`),
     deleteFeedback: (id) => del(`/admin/feedback/${id}`),
+
+    subscription: () => get('/admin/subscription'),
+    startSubscriptionCheckout: () => post('/admin/subscription/checkout'),
+    verifySubscription: (txRef) => post('/admin/subscription/verify', { tx_ref: txRef }),
 
     feeds: () => get('/admin/feeds'),
     createFeed: (payload) => post('/admin/feeds', payload),

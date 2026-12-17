@@ -147,6 +147,27 @@
     margin-bottom: 1.25rem;
   }
 
+  .prose ul {
+    list-style: disc;
+  }
+
+  .prose ol {
+    list-style: decimal;
+  }
+
+  .prose figcaption {
+    margin-top: -0.75rem;
+    margin-bottom: 1.5rem;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+  }
+
+  .dark .prose figcaption {
+    color: var(--color-text-muted);
+  }
+
   .prose li {
     margin-bottom: 0.5rem;
   }

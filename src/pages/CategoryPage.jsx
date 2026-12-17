@@ -7,7 +7,7 @@ import { useSite } from '@/contexts/SiteContext';
 import { PostCardMedium, PostCardSmall } from '@/components/ui/PostCard';
 import AdBanner from '@/components/ui/AdBanner';
 import { CardSkeleton, EmptyState, ErrorState, Spinner } from '@/components/ui/States';
-import { ForexMarketOverview, ForexTickerTape } from '@/components/widgets/ForexMarketWidgets';
+import { ForexEconomicCalendar, ForexMarketOverview, ForexTickerTape } from '@/components/widgets/ForexMarketWidgets';
 import { useSeo } from '@/hooks/useSeo';
 
 const PER_PAGE = 12;
@@ -17,6 +17,10 @@ export default function CategoryPage() {
     const { categories, categoriesLoading } = useSite();
     const [sort, setSort] = useState('latest');
     const [page, setPage] = useState(1);
+
+    const isForex = slug === 'forex';
+    const { data: features } = useApi(() => publicApi.features(), [], { enabled: isForex });
+    const showCalendar = Boolean(features?.forexCalendar);
 
     const category = categories.find((c) => c.slug === slug);
 
@@ -64,7 +68,6 @@ export default function CategoryPage() {
     const posts = data?.items ?? [];
     const meta = data?.meta ?? null;
     const lastPage = meta?.last_page ?? 1;
-    const isForex = slug === 'forex';
 
     const changeSort = (value) => {
         setSort(value);
@@ -111,11 +114,21 @@ export default function CategoryPage() {
             </div>
 
             {isForex && (
-                <div className="mb-10 bg-white dark:bg-surface-dark-alt rounded-xl border border-border dark:border-border-dark p-5">
-                    <h2 className="text-lg font-bold text-text-primary dark:text-text-inverse font-display mb-4">
-                        Market Overview
-                    </h2>
-                    <ForexMarketOverview />
+                <div className={`mb-10 grid grid-cols-1 gap-6 ${showCalendar ? 'lg:grid-cols-2' : ''}`}>
+                    <div className="min-w-0 bg-white dark:bg-surface-dark-alt rounded-xl border border-border dark:border-border-dark p-5">
+                        <h2 className="text-lg font-bold text-text-primary dark:text-text-inverse font-display mb-4">
+                            Market Overview
+                        </h2>
+                        <ForexMarketOverview />
+                    </div>
+                    {showCalendar && (
+                        <div className="min-w-0 bg-white dark:bg-surface-dark-alt rounded-xl border border-border dark:border-border-dark p-5">
+                            <h2 className="text-lg font-bold text-text-primary dark:text-text-inverse font-display mb-4">
+                                Economic Calendar
+                            </h2>
+                            <ForexEconomicCalendar />
+                        </div>
+                    )}
                 </div>
             )}
 

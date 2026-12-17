@@ -1,137 +1,137 @@
 import { useRef, useState } from 'react';
-import { Image as ImageIcon, Loader2, Upload, X } from 'lucide-react';
-import { adminApi } from '@/lib/api';
+import { ImagePlus, Link2, Loader2, RefreshCw, Trash2 } from 'lucide-react';
+import { ACCEPTED_IMAGES, uploadImage } from '@/lib/uploadImage';
 
-const MAX_BYTES = 8 * 1024 * 1024;
-const ACCEPTED = 'image/jpeg,image/png,image/webp,image/gif';
+const overlayButton =
+    'flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg bg-black/70 text-white hover:bg-black/85 transition-colors cursor-pointer disabled:opacity-60';
 
-/**
- * A lead-image / creative picker: drag-drop or click to upload straight to
- * Cloudinary (via the backend, which holds the API secret), with a plain
- * "paste a URL" fallback for anyone who'd rather link an existing image.
- */
-export default function ImageUploadField({ value, onChange, aspect = 'aspect-16/10' }) {
+/** The lead photo, shown at article size. Upload, drop a file, or use a link. */
+export default function ImageUploadField({ value, onChange }) {
     const inputRef = useRef(null);
-    const [uploading, setUploading] = useState(false);
-    const [progress, setProgress] = useState(0);
+    const [progress, setProgress] = useState(null);
     const [error, setError] = useState(null);
     const [dragOver, setDragOver] = useState(false);
+    const [linking, setLinking] = useState(false);
+    const [link, setLink] = useState('');
+
+    const uploading = progress !== null;
 
     const upload = async (file) => {
-        if (!file) return;
+        if (!file || uploading) return;
 
-        if (!file.type.startsWith('image/')) {
-            setError('That file isn’t an image.');
-            return;
+        setError(null);
+        setProgress(0);
+
+        try {
+            onChange(await uploadImage(file, setProgress));
+        } catch (err) {
+            setError(err?.message || 'The photo could not be uploaded. Try again.');
+        } finally {
+            setProgress(null);
         }
-        if (file.size > MAX_BYTES) {
-            setError('Images are limited to 8MB.');
+    };
+
+    const applyLink = () => {
+        if (!/^https?:\/\/\S+$/i.test(link.trim())) {
+            setError('Paste a full image address that starts with https://');
             return;
         }
 
         setError(null);
-        setUploading(true);
-        setProgress(0);
-
-        try {
-            const result = await adminApi.uploadImage(file, { onProgress: setProgress });
-            onChange(result.data.url);
-        } catch (err) {
-            setError(err?.message || 'That upload failed.');
-        } finally {
-            setUploading(false);
-        }
+        onChange(link.trim());
+        setLink('');
+        setLinking(false);
     };
 
-    const onDrop = (e) => {
-        e.preventDefault();
-        setDragOver(false);
-        upload(e.dataTransfer.files?.[0]);
-    };
+    const choose = () => inputRef.current?.click();
 
     return (
-        <div className="space-y-3">
+        <div>
             <div
                 onDragOver={(e) => {
                     e.preventDefault();
                     setDragOver(true);
                 }}
                 onDragLeave={() => setDragOver(false)}
-                onDrop={onDrop}
-                className={`${aspect} bg-surface-alt dark:bg-surface-dark rounded-xl overflow-hidden border-2 border-dashed flex items-center justify-center relative transition-colors ${
-                    dragOver ? 'border-primary bg-primary/5' : 'border-border dark:border-border-dark'
-                }`}
+                onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOver(false);
+                    upload(e.dataTransfer.files?.[0]);
+                }}
+                className={`relative rounded-2xl overflow-hidden ${dragOver ? 'ring-2 ring-primary' : ''}`}
             >
                 {value ? (
                     <>
-                        <img src={value} alt="" className="w-full h-full object-cover" />
-                        <button
-                            type="button"
-                            onClick={() => onChange('')}
-                            aria-label="Remove image"
-                            className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors cursor-pointer"
-                        >
-                            <X size={14} />
-                        </button>
+                        <img src={value} alt="Lead" className="w-full h-auto min-h-40 max-h-125 object-cover bg-surface-alt dark:bg-surface-dark" />
+                        <div className="absolute bottom-3 right-3 flex gap-2">
+                            <button type="button" onClick={choose} disabled={uploading} className={overlayButton}>
+                                {uploading ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
+                                {uploading ? `Uploading ${progress}%` : 'Replace'}
+                            </button>
+                            <button type="button" onClick={() => onChange('')} disabled={uploading} className={overlayButton}>
+                                <Trash2 size={15} /> Remove
+                            </button>
+                        </div>
                     </>
                 ) : (
                     <button
                         type="button"
-                        onClick={() => inputRef.current?.click()}
+                        onClick={choose}
                         disabled={uploading}
-                        className="text-center space-y-2 p-6 cursor-pointer disabled:cursor-wait"
+                        className="w-full flex flex-col items-center justify-center gap-2 py-14 px-6 rounded-2xl border-2 border-dashed border-border dark:border-border-dark text-text-secondary dark:text-text-muted hover:border-primary hover:text-primary transition-colors cursor-pointer disabled:cursor-wait"
                     >
-                        {uploading ? (
-                            <>
-                                <Loader2 size={28} className="mx-auto text-primary animate-spin" />
-                                <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
-                                    Uploading… {progress}%
-                                </p>
-                            </>
-                        ) : (
-                            <>
-                                <ImageIcon size={32} className="mx-auto text-text-muted/30" />
-                                <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
-                                    No image set
-                                </p>
-                                <p className="text-[10px] text-text-muted">Click or drop an image to upload</p>
-                            </>
-                        )}
+                        {uploading ? <Loader2 size={26} className="animate-spin" /> : <ImagePlus size={26} />}
+                        <span className="text-base font-semibold">{uploading ? `Uploading ${progress}%` : 'Add the lead photo'}</span>
+                        {!uploading && <span className="text-sm">Click to choose a file, or drop one here. Up to 8MB.</span>}
                     </button>
                 )}
-
-                <input
-                    ref={inputRef}
-                    type="file"
-                    accept={ACCEPTED}
-                    onChange={(e) => upload(e.target.files?.[0])}
-                    className="hidden"
-                />
-            </div>
-
-            {error && <p className="text-xs text-danger">{error}</p>}
-
-            <div className="flex items-center gap-2">
-                <button
-                    type="button"
-                    onClick={() => inputRef.current?.click()}
-                    disabled={uploading}
-                    className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-primary border border-primary/30 rounded-xl hover:bg-primary/10 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                    {uploading ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
-                    {value ? 'Replace' : 'Upload image'}
-                </button>
-                <span className="text-[10px] text-text-muted">or paste a URL below</span>
             </div>
 
             <input
-                type="url"
-                placeholder="Paste an image URL…"
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                maxLength={1000}
-                className="w-full p-3 bg-surface-alt dark:bg-surface-dark border border-border dark:border-border-dark rounded-xl text-xs text-text-primary dark:text-text-inverse focus:outline-none focus:ring-2 focus:ring-primary/30"
+                ref={inputRef}
+                type="file"
+                accept={ACCEPTED_IMAGES}
+                onChange={(e) => {
+                    upload(e.target.files?.[0]);
+                    e.target.value = '';
+                }}
+                className="hidden"
             />
+
+            {linking ? (
+                <div className="flex gap-2 mt-3">
+                    <input
+                        type="url"
+                        autoFocus
+                        aria-label="Image address"
+                        placeholder="https://"
+                        value={link}
+                        onChange={(e) => setLink(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault();
+                                applyLink();
+                            }
+                            if (e.key === 'Escape') setLinking(false);
+                        }}
+                        maxLength={1000}
+                        className="flex-1 min-w-0 px-3 py-2 text-sm rounded-lg border border-border dark:border-border-dark bg-white dark:bg-surface-dark focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    />
+                    <button type="button" onClick={applyLink} className="px-4 py-2 text-sm font-semibold rounded-lg bg-text-primary text-white dark:bg-surface-dark cursor-pointer">
+                        Use image
+                    </button>
+                </div>
+            ) : (
+                <button
+                    type="button"
+                    onClick={() => setLinking(true)}
+                    className="flex items-center gap-1.5 mt-3 text-sm text-text-secondary dark:text-text-muted hover:text-primary cursor-pointer"
+                >
+                    <Link2 size={15} /> Use an image link instead
+                </button>
+            )}
+
+            {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
         </div>
     );
 }

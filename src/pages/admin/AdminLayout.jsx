@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
-    BarChart3, ChevronLeft, ChevronRight, ExternalLink, FileText, FolderOpen,
+    BarChart3, CalendarDays, ChevronLeft, ChevronRight, CreditCard, ExternalLink, FileText, FolderOpen,
     Inbox, LayoutDashboard, LogOut, Megaphone, MessageCircle, MessageSquare,
     MonitorPlay, Plus, Radio, Rss, Users,
 } from 'lucide-react';
@@ -10,26 +10,48 @@ import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import logo from '@/assets/logo.png';
 
-const navItems = [
-    { path: '/onlyadmindashboard', label: 'Overview', icon: LayoutDashboard, end: true },
-    { path: '/onlyadmindashboard/moderation', label: 'Moderation', icon: Inbox, badge: 'pending' },
-    { path: '/onlyadmindashboard/posts', label: 'Posts', icon: FileText },
-    { path: '/onlyadmindashboard/posts/create', label: 'Create Post', icon: Plus },
-    { path: '/onlyadmindashboard/feeds', label: 'RSS Feeds', icon: Rss },
-    { path: '/onlyadmindashboard/categories', label: 'Categories', icon: FolderOpen },
-    { path: '/onlyadmindashboard/users', label: 'Users', icon: Users },
-    { path: '/onlyadmindashboard/comments', label: 'Comments', icon: MessageSquare, badge: 'comments' },
-    { path: '/onlyadmindashboard/live', label: 'Live Broadcasts', icon: Radio, badge: 'live' },
-    { path: '/onlyadmindashboard/ads', label: 'Ads', icon: MonitorPlay },
-    { path: '/onlyadmindashboard/analytics', label: 'Analytics', icon: BarChart3 },
-    { path: '/onlyadmindashboard/announcements', label: 'Announcements', icon: Megaphone },
-    { path: '/onlyadmindashboard/feedback', label: 'Feedback', icon: MessageCircle },
+const navGroups = [
+    {
+        title: null,
+        items: [
+            { path: '/onlyadmindashboard', label: 'Overview', icon: LayoutDashboard, end: true },
+        ],
+    },
+    {
+        title: 'Stories',
+        items: [
+            { path: '/onlyadmindashboard/moderation', label: 'Moderation', icon: Inbox, badge: 'pending' },
+            { path: '/onlyadmindashboard/posts', label: 'Posts', icon: FileText },
+            { path: '/onlyadmindashboard/posts/create', label: 'Create Post', icon: Plus },
+            { path: '/onlyadmindashboard/feeds', label: 'RSS Feeds', icon: Rss },
+            { path: '/onlyadmindashboard/categories', label: 'Categories', icon: FolderOpen },
+            { path: '/onlyadmindashboard/live', label: 'Live Broadcasts', icon: Radio, badge: 'live' },
+        ],
+    },
+    {
+        title: 'Readers',
+        items: [
+            { path: '/onlyadmindashboard/comments', label: 'Comments', icon: MessageSquare, badge: 'comments' },
+            { path: '/onlyadmindashboard/users', label: 'Users', icon: Users },
+            { path: '/onlyadmindashboard/feedback', label: 'Feedback', icon: MessageCircle },
+            { path: '/onlyadmindashboard/announcements', label: 'Announcements', icon: Megaphone },
+            { path: '/onlyadmindashboard/analytics', label: 'Analytics', icon: BarChart3 },
+        ],
+    },
+    {
+        title: 'Site',
+        items: [
+            { path: '/onlyadmindashboard/forex-calendar', label: 'Forex Calendar', icon: CalendarDays },
+            { path: '/onlyadmindashboard/ads', label: 'Ads', icon: MonitorPlay },
+            { path: '/onlyadmindashboard/subscription', label: 'Subscription', icon: CreditCard },
+        ],
+    },
 ];
 
 export default function AdminLayout() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
-    const [collapsed, setCollapsed] = useState(false);
+    const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768);
 
     // Queue sizes drive the sidebar badges; a failure here must not break the panel.
     const { data: postCounts } = useApi(() => adminApi.postCounts(), [], { initialData: null });
@@ -55,8 +77,8 @@ export default function AdminLayout() {
                 <div className="h-16 flex items-center justify-between px-4 border-b border-border dark:border-border-dark shrink-0">
                     {!collapsed && (
                         <Link to="/" className="flex items-center gap-2 min-w-0">
-                            <img src={logo} alt="Vtime News" className="h-9 w-auto object-contain shrink-0" />
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted truncate">Newsroom</span>
+                            <img src={logo} alt="Vtime News" className="h-10 w-auto object-contain shrink-0 dark:bg-white dark:rounded-lg dark:p-1" />
+                            <span className="text-sm font-semibold text-text-primary dark:text-text-inverse truncate">Newsroom</span>
                         </Link>
                     )}
                     <button
@@ -68,43 +90,50 @@ export default function AdminLayout() {
                     </button>
                 </div>
 
-                <nav className="flex-1 py-3 px-2 space-y-0.5 overflow-y-auto">
-                    {navItems.map((item) => {
-                        const count = item.badge ? badges[item.badge] : 0;
+                <nav className="flex-1 py-2 px-2 overflow-y-auto">
+                    {navGroups.map((group) => (
+                        <div key={group.title || 'home'} className="mb-1.5">
+                            {group.title && !collapsed && (
+                                <p className="px-3 pt-2 pb-1 text-xs font-medium text-text-secondary dark:text-text-muted">{group.title}</p>
+                            )}
+                            {group.items.map((item) => {
+                                const count = item.badge ? badges[item.badge] : 0;
 
-                        return (
-                            <NavLink
-                                key={item.path}
-                                to={item.path}
-                                end={item.end}
-                                className={({ isActive }) =>
-                                    `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
-                                        isActive
-                                            ? 'bg-primary/10 text-primary'
-                                            : 'text-text-secondary dark:text-text-muted hover:bg-surface-alt dark:hover:bg-surface-dark hover:text-text-primary dark:hover:text-text-inverse'
-                                    }`
-                                }
-                                title={collapsed ? item.label : undefined}
-                            >
-                                <span className="relative shrink-0">
-                                    <item.icon size={18} />
-                                    {collapsed && count > 0 && (
-                                        <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-primary" />
-                                    )}
-                                </span>
-                                {!collapsed && (
-                                    <>
-                                        <span className="flex-1">{item.label}</span>
-                                        {count > 0 && (
-                                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary text-white">
-                                                {count > 99 ? '99+' : count}
-                                            </span>
+                                return (
+                                    <NavLink
+                                        key={item.path}
+                                        to={item.path}
+                                        end={item.end}
+                                        className={({ isActive }) =>
+                                            `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                                                isActive
+                                                    ? 'bg-primary/10 text-primary'
+                                                    : 'text-text-secondary dark:text-text-muted hover:bg-surface-alt dark:hover:bg-surface-dark hover:text-text-primary dark:hover:text-text-inverse'
+                                            }`
+                                        }
+                                        title={collapsed ? item.label : undefined}
+                                    >
+                                        <span className="relative shrink-0">
+                                            <item.icon size={18} />
+                                            {collapsed && count > 0 && (
+                                                <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-primary" />
+                                            )}
+                                        </span>
+                                        {!collapsed && (
+                                            <>
+                                                <span className="flex-1">{item.label}</span>
+                                                {count > 0 && (
+                                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary text-white">
+                                                        {count > 99 ? '99+' : count}
+                                                    </span>
+                                                )}
+                                            </>
                                         )}
-                                    </>
-                                )}
-                            </NavLink>
-                        );
-                    })}
+                                    </NavLink>
+                                );
+                            })}
+                        </div>
+                    ))}
                 </nav>
 
                 <div className="p-3 border-t border-border dark:border-border-dark shrink-0">
@@ -140,7 +169,7 @@ export default function AdminLayout() {
                 </div>
             </aside>
 
-            <main className="flex-1 min-w-0 overflow-x-hidden">
+            <main className="flex-1 min-w-0 overflow-x-clip">
                 <Outlet />
             </main>
         </div>

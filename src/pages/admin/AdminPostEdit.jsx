@@ -17,12 +17,12 @@ export default function AdminPostEdit() {
     const handleSubmit = async ({ payload, status }) => {
         if (!payload.title || payload.title.length < 3) {
             setNotice({ tone: 'error', text: 'Give the story a headline first.' });
-            return;
+            return null;
         }
 
         if (!payload.content?.trim()) {
             setNotice({ tone: 'error', text: 'The story needs a body before it can be saved.' });
-            return;
+            return null;
         }
 
         setSubmitting(true);
@@ -44,17 +44,22 @@ export default function AdminPostEdit() {
 
             if (status === 'published') {
                 navigate('/onlyadmindashboard/posts?status=published', { replace: true });
-                return;
+                return updated;
             }
 
             if (status === 'rejected') {
                 navigate('/onlyadmindashboard/moderation', { replace: true });
-                return;
+                return updated;
             }
 
-            setNotice({ tone: 'success', text: 'Changes saved.' });
+            setNotice({
+                tone: 'success',
+                text: status === 'draft' ? 'Moved to drafts.' : post.status === 'published' ? 'Live story updated.' : 'Changes saved.',
+            });
+            return updated;
         } catch (err) {
             setNotice({ tone: 'error', text: normalizeError(err).message });
+            return null;
         } finally {
             setSubmitting(false);
         }

@@ -2,9 +2,10 @@ import { useState } from 'react';
 import {
     AlertTriangle, CheckCircle2, Download, Plus, Rss, ToggleLeft, ToggleRight, Trash2, X,
 } from 'lucide-react';
-import { adminApi } from '@/lib/api';
+import { adminApi, publicApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { formatRelativeDate } from '@/utils/helpers';
+import PlanPaused from '@/components/admin/PlanPaused';
 import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
 
 const EMPTY_FORM = {
@@ -23,6 +24,8 @@ const EMPTY_FORM = {
 export default function AdminFeeds() {
     const feeds = useApi(() => adminApi.feeds(), [], { initialData: [] });
     const { data: categories } = useApi(() => adminApi.categories(), [], { initialData: [] });
+    const { data: features } = useApi(() => publicApi.features());
+    const paused = features?.rssImports === false;
 
     const [showForm, setShowForm] = useState(false);
     const [form, setForm] = useState(EMPTY_FORM);
@@ -141,7 +144,7 @@ export default function AdminFeeds() {
                 <div className="flex items-center gap-2">
                     <button
                         onClick={fetchAll}
-                        disabled={fetchingAll || list.length === 0}
+                        disabled={paused || fetchingAll || list.length === 0}
                         className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl border border-border dark:border-border-dark text-text-secondary dark:text-text-muted hover:text-primary transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
                         {fetchingAll ? <Spinner size={16} /> : <Download size={16} />}
@@ -156,6 +159,8 @@ export default function AdminFeeds() {
                     </button>
                 </div>
             </div>
+
+            {paused && <PlanPaused feature="RSS imports are" />}
 
             {notice && (
                 <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
@@ -295,7 +300,7 @@ export default function AdminFeeds() {
                             <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-border dark:border-border-dark">
                                 <button
                                     onClick={() => act(feed, 'fetch')}
-                                    disabled={busyId === feed.id}
+                                    disabled={paused || busyId === feed.id}
                                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-primary border border-primary/30 rounded-lg hover:bg-primary/10 transition-colors disabled:opacity-50 cursor-pointer"
                                 >
                                     {busyId === feed.id ? <Spinner size={13} /> : <Download size={13} />} Fetch now
