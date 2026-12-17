@@ -245,10 +245,13 @@ page emits `WebSite` with a search action. Search, login, register, dashboard
 and the admin panel are all `noindex, nofollow`.
 
 **Deploying the two parts separately?** If you host the SPA on a static host
-(Netlify, Vercel, S3) instead of behind Laravel, you lose the server-injected
-tags and social previews go generic. Either serve it through Laravel as above,
-or proxy `/`, `/article/*`, `/category/*`, `/tag/*`, `/robots.txt`,
-`/sitemap.xml`, `/news-sitemap.xml` and `/feed*.xml` to the Laravel host.
+instead of behind Laravel, you lose the server-injected tags. On Vercel,
+`vercel.json` sends link-preview bots (WhatsApp, Facebook, X, …) asking for
+`/article/*` to `api/article-preview.js`, which returns the story's own title,
+summary and image. Other pages use the default tags in `index.html`. To get the
+rest (sitemaps, feeds, per-section tags), serve the site through Laravel as
+above, or proxy `/category/*`, `/tag/*`, `/robots.txt`, `/sitemap.xml`,
+`/news-sitemap.xml` and `/feed*.xml` to the Laravel host.
 
 ---
 

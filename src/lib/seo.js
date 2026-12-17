@@ -3,8 +3,9 @@
  *
  * Google renders JavaScript, so these client-side tags are what it indexes on
  * in-app navigation. Social scrapers (Facebook, X, LinkedIn, WhatsApp) do NOT
- * run JS — for those, Laravel injects the same tags into the HTML shell before
- * it is served. See backend/app/Http/Controllers/SpaController.php.
+ * run JS — on Vercel, article links from those bots are answered by
+ * api/article-preview.js instead. (If Laravel serves the SPA, it injects the
+ * tags itself: backend/app/Http/Controllers/SpaController.php.)
  */
 
 export const SITE_NAME = 'Vtime News';
@@ -85,7 +86,7 @@ export function applySeo({
     const fullTitle = title ? `${title} | ${SITE_NAME}` : `${SITE_NAME} — Breaking News & Analysis`;
     const desc = truncate(description || DEFAULT_DESCRIPTION);
     const url = absolute(path || (typeof window !== 'undefined' ? window.location.pathname : '/'));
-    const img = absolute(image) || absolute('/favicon.png');
+    const img = absolute(image) || absolute('/og-image.png');
 
     document.title = fullTitle;
 
