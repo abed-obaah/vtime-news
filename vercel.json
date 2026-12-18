@@ -1,16 +1,11 @@
 {
   "rewrites": [
-    {
-      "source": "/article/:slug",
-      "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": ".*(WhatsApp|facebookexternalhit|Facebot|meta-externalagent|Twitterbot|LinkedInBot|TelegramBot|Slackbot|Discordbot|Pinterestbot|SkypeUriPreview|redditbot|Viber|vkShare).*"
-        }
-      ],
-      "destination": "/api/article-preview?slug=:slug"
-    },
+    { "source": "/robots.txt", "destination": "/api/seo-file?file=robots.txt" },
+    { "source": "/sitemap.xml", "destination": "/api/seo-file?file=sitemap.xml" },
+    { "source": "/news-sitemap.xml", "destination": "/api/seo-file?file=news-sitemap.xml" },
+    { "source": "/feed.xml", "destination": "/api/seo-file?file=feed.xml" },
+    { "source": "/feed/:category.xml", "destination": "/api/seo-file?file=feed&category=:category" },
+    { "source": "/article/:slug", "destination": "/api/article-preview?slug=:slug" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
