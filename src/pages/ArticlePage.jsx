@@ -13,13 +13,24 @@ import { ErrorState, LoadingState } from '@/components/ui/States';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSeo } from '@/hooks/useSeo';
 import { splitParagraphs } from '@/lib/articleHtml';
+import { preloadedPost } from '@/lib/preload';
 import { useToast } from '@/contexts/FeedbackContext';
 
 export default function ArticlePage() {
     const { slug } = useParams();
     const { isAuthenticated } = useAuth();
 
-    const { data: post, loading, error, refetch } = useApi(() => publicApi.post(slug), [slug]);
+    // Fresh from the API (it carries this reader's like/save state); if the API
+    // can't be reached, fall back to the copy the server put in the page.
+    const { data: post, loading, error, refetch } = useApi(
+        () => publicApi.post(slug).catch((err) => {
+            const copy = err?.status !== 404 && preloadedPost(slug);
+            if (copy) return copy;
+            throw err;
+        }),
+        [slug],
+        { initialData: preloadedPost(slug) }
+    );
     const { data: related } = useApi(() => publicApi.related(slug), [slug], { initialData: [] });
     const { data: trending } = useApi(
         () => publicApi.posts({ sort: 'trending', per_page: 6 }).then((r) => r.items),

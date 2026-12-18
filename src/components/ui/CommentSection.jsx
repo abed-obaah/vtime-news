@@ -271,7 +271,10 @@ export default function CommentSection({ slug, onCountChange }) {
             {loading && list.length === 0 ? (
                 <LoadingState label="Loading comments…" />
             ) : error ? (
-                <ErrorState error={error} onRetry={refetch} />
+                <p className="py-6 text-sm text-text-muted">
+                    Comments aren’t available right now.{' '}
+                    <button type="button" onClick={refetch} className="font-semibold text-primary hover:underline cursor-pointer">Try again</button>
+                </p>
             ) : list.length === 0 ? (
                 <p className="text-center text-text-muted text-sm py-8">
                     No comments yet. Be the first to share your thoughts.

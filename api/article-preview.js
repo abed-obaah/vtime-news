@@ -132,6 +132,8 @@ function render(html, post, slug) {
         `<link rel="alternate" type="application/rss+xml" title="${SITE_NAME} — Latest News" href="${SITE_URL}/feed.xml" data-pulsenews-seo>`,
         ...meta,
         ...structured.map((node) => `<script type="application/ld+json" data-pulsenews-seo>${safeJson(node)}</script>`),
+        // The app reads this instead of the API when the API can't be reached (src/lib/preload.js).
+        `<script type="application/json" id="preloaded-post">${safeJson({ ...post, viewer: undefined })}</script>`,
     ].join('\n    ');
 
     // The story itself, readable before (or without) JavaScript.
