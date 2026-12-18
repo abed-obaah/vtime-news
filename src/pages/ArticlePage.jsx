@@ -12,6 +12,7 @@ import AdBanner from '@/components/ui/AdBanner';
 import { ErrorState, LoadingState, Notice } from '@/components/ui/States';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSeo } from '@/hooks/useSeo';
+import { splitParagraphs } from '@/lib/articleHtml';
 
 export default function ArticlePage() {
     const { slug } = useParams();
@@ -258,7 +259,7 @@ export default function ArticlePage() {
 
                     <div
                         className="prose max-w-none text-gray-900 dark:text-white"
-                        dangerouslySetInnerHTML={{ __html: post.content || '' }}
+                        dangerouslySetInnerHTML={{ __html: splitParagraphs(post.content) }}
                     />
 
                     <AdBanner placement="inline" />

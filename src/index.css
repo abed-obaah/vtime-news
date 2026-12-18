@@ -168,6 +168,45 @@
     color: var(--color-text-muted);
   }
 
+  .prose figure {
+    margin: 2rem 0;
+  }
+
+  .prose figure img {
+    width: 100%;
+    margin: 0 0 1rem;
+  }
+
+  .prose figure figcaption {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  .prose figcaption:empty {
+    display: none;
+  }
+
+  /* In the editor an empty caption shows a prompt instead of vanishing. */
+  .story-editor figcaption:empty {
+    display: block;
+    min-height: 1.5em;
+  }
+
+  .story-editor figcaption:empty::before {
+    content: 'Add a caption (optional)';
+    color: var(--color-text-muted);
+  }
+
+  .story-editor figure {
+    position: relative;
+    cursor: default;
+  }
+
+  .story-editor figure.is-selected img {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
   .prose li {
     margin-bottom: 0.5rem;
   }

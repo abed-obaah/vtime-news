@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-    Bold, Code, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Loader2, Quote, Redo2, Underline, Undo2, Unlink,
+    ArrowDown, ArrowUp, Bold, Code, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Loader2, Quote, Redo2, Trash2, Underline, Undo2, Unlink,
 } from 'lucide-react';
-import { cleanHtml, escapeHtml, toEditable } from '@/lib/articleHtml';
+import { cleanHtml, escapeHtml, splitParagraphs, toEditable } from '@/lib/articleHtml';
 import { ACCEPTED_IMAGES, uploadImage } from '@/lib/uploadImage';
 
 const run = (command, value) => document.execCommand(command, false, value);
@@ -29,6 +29,7 @@ export default function StoryEditor({ value, onChange }) {
     const [link, setLink] = useState(null);
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState(null);
+    const [picked, setPicked] = useState(null);
 
     // The browser owns the editable DOM; only write to it when the story
     // changes from outside (first load, or coming back from the HTML view).
@@ -74,7 +75,7 @@ export default function StoryEditor({ value, onChange }) {
     const emit = () => {
         const editor = editorRef.current;
         const isEmpty = !editor.textContent.trim() && !editor.querySelector('img,table,hr');
-        const html = isEmpty ? '' : editor.innerHTML;
+        const html = isEmpty ? '' : editor.innerHTML.replace(/ class="is-selected"/g, '');
 
         shownRef.current = html;
         onChange(html);
@@ -122,15 +123,77 @@ export default function StoryEditor({ value, onChange }) {
         return setLink(null);
     };
 
-    const insertImage = async (file) => {
-        if (!file) return;
+    // The top-level block (paragraph, heading, photo…) holding the cursor.
+    const blockAtCursor = () => {
+        const editor = editorRef.current;
+        const node = rangeRef.current?.startContainer;
+        if (!node || !editor.contains(node) || node === editor) return null;
+
+        let block = node;
+        while (block.parentNode !== editor) block = block.parentNode;
+        return block;
+    };
+
+    const select = (figure) => {
+        editorRef.current?.querySelectorAll('figure.is-selected').forEach((f) => f.classList.remove('is-selected'));
+        if (figure) figure.classList.add('is-selected');
+        setPicked(figure ? {
+            figure,
+            top: figure.offsetTop,
+            first: !figure.previousElementSibling,
+            last: !figure.nextElementSibling,
+        } : null);
+    };
+
+    // Photos go between paragraphs: after the one holding the cursor, or in
+    // place of an empty line, or at the end when nothing is selected.
+    const placePhotos = (urls) => {
+        const editor = editorRef.current;
+        const figures = urls.map((url) => {
+            const figure = document.createElement('figure');
+            figure.innerHTML = `<img src="${escapeHtml(url)}" alt=""><figcaption></figcaption>`;
+            return figure;
+        });
+
+        const anchor = blockAtCursor();
+        const emptyLine = anchor?.localName === 'p' && !anchor.textContent.trim() && !anchor.querySelector('img');
+
+        if (emptyLine) anchor.replaceWith(...figures);
+        else if (anchor) anchor.after(...figures);
+        else editor.append(...figures);
+
+        // Always leave a line after the photo to keep writing on.
+        const last = figures[figures.length - 1];
+        let next = last.nextElementSibling;
+        if (!next || next.localName === 'figure') {
+            next = document.createElement('p');
+            next.innerHTML = '<br>';
+            last.after(next);
+        }
+
+        const range = document.createRange();
+        range.setStart(next, 0);
+        range.collapse(true);
+        rangeRef.current = range;
+
+        editor.focus();
+        const selection = document.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range.cloneRange());
+
+        emit();
+    };
+
+    const insertImages = async (fileList) => {
+        const files = [...(fileList || [])].filter((file) => file.type.startsWith('image/'));
+        if (!files.length) return;
 
         setError(null);
         setUploading(true);
 
         try {
-            const url = await uploadImage(file);
-            format('insertHTML', `<figure><img src="${escapeHtml(url)}" alt=""><figcaption>Add a caption</figcaption></figure><p><br></p>`);
+            const urls = await Promise.all(files.map((file) => uploadImage(file)));
+            placePhotos(urls);
         } catch (err) {
             setError(err?.message || 'The photo could not be uploaded. Try again.');
         } finally {
@@ -138,16 +201,54 @@ export default function StoryEditor({ value, onChange }) {
         }
     };
 
+    const movePhoto = (direction) => {
+        const { figure } = picked;
+        const sibling = direction === 'up' ? figure.previousElementSibling : figure.nextElementSibling;
+        if (!sibling) return;
+
+        if (direction === 'up') sibling.before(figure);
+        else sibling.after(figure);
+
+        emit();
+        select(figure);
+        figure.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+
+    const removePhoto = () => {
+        picked.figure.remove();
+        if (!editorRef.current.firstElementChild) editorRef.current.innerHTML = '<p><br></p>';
+        select(null);
+        emit();
+    };
+
+    const onDrop = (e) => {
+        if (!e.dataTransfer?.files?.length) return;
+        e.preventDefault();
+
+        const range = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+        if (range && editorRef.current.contains(range.startContainer)) rangeRef.current = range;
+        insertImages(e.dataTransfer.files);
+    };
+
     const onPaste = (e) => {
         const html = e.clipboardData.getData('text/html');
         const text = e.clipboardData.getData('text/plain');
+        const images = [...e.clipboardData.files].filter((file) => file.type.startsWith('image/'));
+
+        // A copied photo or screenshot is uploaded and placed like any other.
+        if (images.length && !text) {
+            e.preventDefault();
+            insertImages(images);
+            return;
+        }
         if (!html && !text) return;
 
         e.preventDefault();
-        const paragraphs = text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+        // Every line becomes its own paragraph, so a pasted story never lands as one block.
+        const lines = text.split(/\n/).map((p) => p.trim()).filter(Boolean);
 
-        if (html) run('insertHTML', cleanHtml(html));
-        else if (paragraphs.length > 1) run('insertHTML', paragraphs.map((p) => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join(''));
+        if (html) run('insertHTML', splitParagraphs(cleanHtml(html)));
+        else if (lines.length > 1) run('insertHTML', lines.map((p) => `<p>${escapeHtml(p)}</p>`).join(''));
         else run('insertText', text);
 
         emit();
@@ -196,7 +297,10 @@ export default function StoryEditor({ value, onChange }) {
                                             ? 'bg-text-primary text-white dark:bg-white dark:text-text-primary'
                                             : 'text-text-secondary dark:text-text-muted hover:bg-surface-alt dark:hover:bg-surface-dark hover:text-text-primary dark:hover:text-white'}`}
                                     >
-                                        <Icon size={17} className={Icon === Loader2 ? 'animate-spin' : ''} />
+                                        <span className="flex items-center gap-1.5">
+                                            <Icon size={17} className={Icon === Loader2 ? 'animate-spin' : ''} />
+                                            {name === 'photo' && <span className="text-sm font-medium pr-0.5">{uploading ? 'Uploading…' : 'Photo'}</span>}
+                                        </span>
                                     </button>
                                 );
                             })}
@@ -209,6 +313,7 @@ export default function StoryEditor({ value, onChange }) {
                             rangeRef.current = null;
                             setLink(null);
                             setActive({});
+                            setPicked(null);
                             setHtmlView((on) => !on);
                         }}
                         className="ml-auto flex items-center gap-1.5 px-2.5 py-2 text-sm rounded-md text-text-secondary dark:text-text-muted hover:bg-surface-alt dark:hover:bg-surface-dark cursor-pointer"
@@ -242,6 +347,12 @@ export default function StoryEditor({ value, onChange }) {
                 )}
             </div>
 
+            {!htmlView && (
+                <p className="-mt-4 mb-6 text-xs text-text-muted">
+                    To add a photo inside the story, click the paragraph it should follow and press Photo. Add as many as you like, or drag them in. Click a photo to move or remove it.
+                </p>
+            )}
+
             {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
 
             {htmlView ? (
@@ -269,8 +380,24 @@ export default function StoryEditor({ value, onChange }) {
                         onFocus={() => run('defaultParagraphSeparator', 'p')}
                         onInput={emit}
                         onPaste={onPaste}
-                        className="prose max-w-none min-h-80 text-gray-900 dark:text-white focus:outline-none"
+                        onDrop={onDrop}
+                        onKeyDown={() => picked && select(null)}
+                        onClick={(e) => select(e.target.localName === 'img' ? e.target.closest('figure') : null)}
+                        className="story-editor prose max-w-none min-h-80 text-gray-900 dark:text-white focus:outline-none"
                     />
+
+                    {picked && (
+                        <div
+                            role="toolbar"
+                            aria-label="Photo"
+                            style={{ top: picked.top + 8 }}
+                            className="absolute right-2 z-10 flex items-center gap-0.5 p-1 rounded-lg shadow-lg bg-text-primary text-white"
+                        >
+                            <PhotoButton label="Move up" icon={ArrowUp} disabled={picked.first} onClick={() => movePhoto('up')} />
+                            <PhotoButton label="Move down" icon={ArrowDown} disabled={picked.last} onClick={() => movePhoto('down')} />
+                            <PhotoButton label="Remove photo" icon={Trash2} onClick={removePhoto} />
+                        </div>
+                    )}
                 </div>
             )}
 
@@ -278,12 +405,29 @@ export default function StoryEditor({ value, onChange }) {
                 ref={fileRef}
                 type="file"
                 accept={ACCEPTED_IMAGES}
+                multiple
                 onChange={(e) => {
-                    insertImage(e.target.files?.[0]);
+                    insertImages(e.target.files);
                     e.target.value = '';
                 }}
                 className="hidden"
             />
         </div>
+    );
+}
+
+function PhotoButton({ label, icon: Icon, disabled = false, onClick }) {
+    return (
+        <button
+            type="button"
+            title={label}
+            aria-label={label}
+            disabled={disabled}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onClick}
+            className="p-2 rounded-md hover:bg-white/15 disabled:opacity-40 cursor-pointer"
+        >
+            <Icon size={16} />
+        </button>
     );
 }

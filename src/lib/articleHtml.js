@@ -50,13 +50,71 @@ export function cleanHtml(html) {
     return body.innerHTML.trim();
 }
 
-/** Cleaned HTML ready to edit: bare text becomes a paragraph. */
-export function toEditable(html) {
-    const clean = cleanHtml(html);
-    if (!clean) return '<p><br></p>';
+const isBreak = (node) => node.nodeType === Node.ELEMENT_NODE && node.localName === 'br';
+const isBlank = (nodes) => nodes.every((n) => isBreak(n) || (n.nodeType === Node.TEXT_NODE && !n.textContent.replace(/\u00a0/g, ' ').trim()));
 
-    const { body } = new DOMParser().parseFromString(clean, 'text/html');
-    return body.querySelector(BLOCKS) ? clean : `<p>${clean}</p>`;
+/**
+ * Gives every line its own paragraph. Pasted stories often arrive as one
+ * paragraph with line breaks between the real paragraphs, or as bare text,
+ * and readers then see one solid block.
+ */
+export function splitParagraphs(html) {
+    const source = (html || '').trim();
+    if (!source) return '';
+
+    // Bare text with no tags at all: each line is a paragraph.
+    if (!/<[a-z][^>]*>/i.test(source)) {
+        return source.split(/\n+/).map((line) => line.trim()).filter(Boolean)
+            .map((line) => `<p>${escapeHtml(line)}</p>`).join('');
+    }
+
+    const { body } = new DOMParser().parseFromString(source, 'text/html');
+    const doc = body.ownerDocument;
+
+    const paragraphsFrom = (nodes) => {
+        const groups = [[]];
+        nodes.forEach((node) => (isBreak(node) ? groups.push([]) : groups[groups.length - 1].push(node)));
+
+        return groups.filter((group) => !isBlank(group)).map((group) => {
+            const p = doc.createElement('p');
+            p.append(...group);
+            return p;
+        });
+    };
+
+    // A paragraph holding line breaks becomes one paragraph per line.
+    body.querySelectorAll('p').forEach((p) => {
+        if (!p.querySelector(':scope > br')) return;
+        const parts = paragraphsFrom([...p.childNodes]);
+        if (parts.length > 1) p.replaceWith(...parts);
+        else if (parts.length === 1) p.replaceChildren(...parts[0].childNodes);
+    });
+
+    // A caption left blank holds only a line break; empty it so it stays hidden.
+    body.querySelectorAll('figcaption').forEach((caption) => {
+        if (!caption.textContent.trim()) caption.replaceChildren();
+    });
+
+    // Loose text sitting between blocks gets wrapped the same way.
+    let run = [];
+    const flush = (before) => {
+        if (run.length) paragraphsFrom(run).forEach((p) => body.insertBefore(p, before));
+        run.filter(isBreak).forEach((br) => br.remove());
+        run = [];
+    };
+    [...body.childNodes].forEach((node) => {
+        if (node.nodeType === Node.ELEMENT_NODE && node.matches(BLOCKS)) flush(node);
+        else run.push(node);
+    });
+    flush(null);
+
+    return body.innerHTML;
+}
+
+/** Cleaned HTML ready to edit: every line is its own paragraph. */
+export function toEditable(html) {
+    const clean = splitParagraphs(cleanHtml(html));
+    return clean || '<p><br></p>';
 }
 
 export const escapeHtml = (text) =>

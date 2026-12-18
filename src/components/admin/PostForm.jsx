@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronDown, Circle, Clock, ExternalLink, X } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
-import { countWords } from '@/lib/articleHtml';
+import { countWords, splitParagraphs } from '@/lib/articleHtml';
 import { formatDateTime } from '@/utils/helpers';
 import { Notice, Spinner } from '@/components/ui/States';
 import ImageUploadField from '@/components/ui/ImageUploadField';
@@ -143,7 +143,7 @@ export default function PostForm({ post = null, onSubmit, submitting, notice, on
                 title: form.title.trim(),
                 // Blank asks the server to use the opening lines.
                 excerpt: form.excerpt.trim() || null,
-                content: form.content,
+                content: splitParagraphs(form.content),
                 image: form.image.trim() || null,
                 category_id: form.category_id ? Number(form.category_id) : null,
                 author: form.author.trim() || undefined,
