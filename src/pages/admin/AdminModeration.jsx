@@ -6,18 +6,20 @@ import {
 import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { formatRelativeDate } from '@/utils/helpers';
-import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { useConfirm, useToast } from '@/contexts/FeedbackContext';
 
 /**
  * The proof-reading desk: everything the RSS crawler pulled in, waiting for a
  * human to read it, edit it, and either publish or spike it.
  */
 export default function AdminModeration() {
+    const confirm = useConfirm();
     const [selected, setSelected] = useState(() => new Set());
     const [busyId, setBusyId] = useState(null);
     const [bulkBusy, setBulkBusy] = useState(false);
     const [fetching, setFetching] = useState(false);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
     const [preview, setPreview] = useState(null);
 
     const queue = useApi(
@@ -49,19 +51,18 @@ export default function AdminModeration() {
 
     const act = async (post, action) => {
         setBusyId(post.id);
-        setNotice(null);
 
         try {
             if (action === 'publish') await adminApi.publishPost(post.id);
             else await adminApi.rejectPost(post.id);
 
-            setNotice({
+            notify({
                 tone: 'success',
                 text: action === 'publish' ? `“${post.title}” is live.` : `“${post.title}” was spiked.`,
             });
             await reload();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That action failed.' });
+            notify({ tone: 'error', text: err?.message || 'That action failed.' });
         } finally {
             setBusyId(null);
         }
@@ -72,19 +73,18 @@ export default function AdminModeration() {
 
         const ids = [...selected].map(Number);
 
-        if (action === 'reject' && !window.confirm(`Reject ${ids.length} stor${ids.length === 1 ? 'y' : 'ies'}?`)) {
+        if (action === 'reject' && !await confirm({ title: `Reject ${ids.length} stor${ids.length === 1 ? 'y' : 'ies'}?`, message: 'They will not be published.', confirmLabel: 'Reject', danger: true })) {
             return;
         }
 
         setBulkBusy(true);
-        setNotice(null);
 
         try {
             const result = await adminApi.bulkPosts(ids, action);
-            setNotice({ tone: 'success', text: result.message });
+            notify({ tone: 'success', text: result.message });
             await reload();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'The bulk action failed.' });
+            notify({ tone: 'error', text: err?.message || 'The bulk action failed.' });
         } finally {
             setBulkBusy(false);
         }
@@ -92,14 +92,13 @@ export default function AdminModeration() {
 
     const pullFeeds = async () => {
         setFetching(true);
-        setNotice(null);
 
         try {
             const result = await adminApi.fetchAllFeeds();
-            setNotice({ tone: 'info', text: result.message });
+            notify({ tone: 'info', text: result.message });
             await reload();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'Could not reach the feeds.' });
+            notify({ tone: 'error', text: err?.message || 'Could not reach the feeds.' });
         } finally {
             setFetching(false);
         }
@@ -136,11 +135,6 @@ export default function AdminModeration() {
                 </div>
             </div>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {/* Bulk bar */}
             {posts.length > 0 && (

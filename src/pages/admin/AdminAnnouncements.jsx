@@ -3,18 +3,20 @@ import { Megaphone, Plus, ToggleLeft, ToggleRight, Trash2, X } from 'lucide-reac
 import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { formatRelativeDate } from '@/utils/helpers';
-import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { useConfirm, useToast } from '@/contexts/FeedbackContext';
 
 const EMPTY = { title: '', message: '', type: 'info' };
 
 export default function AdminAnnouncements() {
+    const confirm = useConfirm();
     const announcements = useApi(() => adminApi.announcements(), [], { initialData: [] });
 
     const [showForm, setShowForm] = useState(false);
     const [form, setForm] = useState(EMPTY);
     const [saving, setSaving] = useState(false);
     const [busyId, setBusyId] = useState(null);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     const list = announcements.data || [];
 
@@ -23,7 +25,6 @@ export default function AdminAnnouncements() {
     const add = async (e) => {
         e.preventDefault();
         setSaving(true);
-        setNotice(null);
 
         try {
             await adminApi.createAnnouncement({
@@ -34,20 +35,19 @@ export default function AdminAnnouncements() {
 
             setForm(EMPTY);
             setShowForm(false);
-            setNotice({ tone: 'success', text: 'Announcement published.' });
+            notify({ tone: 'success', text: 'Announcement published.' });
             await announcements.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That announcement could not be published.' });
+            notify({ tone: 'error', text: err?.message || 'That announcement could not be published.' });
         } finally {
             setSaving(false);
         }
     };
 
     const act = async (item, action) => {
-        if (action === 'delete' && !window.confirm(`Delete “${item.title}”?`)) return;
+        if (action === 'delete' && !await confirm({ title: `Delete “${item.title}”?`, message: 'It disappears from the site for everyone.', danger: true })) return;
 
         setBusyId(item.id);
-        setNotice(null);
 
         try {
             if (action === 'toggle') await adminApi.toggleAnnouncement(item.id);
@@ -55,7 +55,7 @@ export default function AdminAnnouncements() {
 
             await announcements.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That action failed.' });
+            notify({ tone: 'error', text: err?.message || 'That action failed.' });
         } finally {
             setBusyId(null);
         }
@@ -80,11 +80,6 @@ export default function AdminAnnouncements() {
                 </button>
             </div>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {showForm && (
                 <form onSubmit={add} className="bg-white dark:bg-surface-dark-alt rounded-xl border border-border dark:border-border-dark p-5 mb-6 space-y-4">

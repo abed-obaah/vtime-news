@@ -4,7 +4,8 @@ import { ExternalLink, Radio, Square, Trash2, Users } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { formatDateTime, formatRelativeDate } from '@/utils/helpers';
-import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { useConfirm, useToast } from '@/contexts/FeedbackContext';
 
 const TABS = [
     { id: 'live', label: 'Live now' },
@@ -14,9 +15,10 @@ const TABS = [
 
 /** Moderation desk for the "go live" feature: force-end a broadcast, or clear old history. */
 export default function AdminLiveStreams() {
+    const confirm = useConfirm();
     const [tab, setTab] = useState('live');
     const [busyId, setBusyId] = useState(null);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     const query = useApi(() => adminApi.liveStreams({ status: tab, per_page: 50 }), [tab]);
     const streams = query.data?.items ?? [];
@@ -29,34 +31,32 @@ export default function AdminLiveStreams() {
     }, [tab]);
 
     const endStream = async (stream) => {
-        if (!window.confirm(`End “${stream.title}” by ${stream.host.name}?`)) return;
+        if (!await confirm({ title: 'End this broadcast?', message: `“${stream.title}” by ${stream.host.name} will stop for all viewers.`, confirmLabel: 'End broadcast', danger: true })) return;
 
         setBusyId(stream.id);
-        setNotice(null);
 
         try {
             await adminApi.endLiveStream(stream.roomName);
-            setNotice({ tone: 'success', text: 'Broadcast ended.' });
+            notify({ tone: 'success', text: 'Broadcast ended.' });
             await query.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'Could not end that broadcast.' });
+            notify({ tone: 'error', text: err?.message || 'Could not end that broadcast.' });
         } finally {
             setBusyId(null);
         }
     };
 
     const deleteStream = async (stream) => {
-        if (!window.confirm(`Permanently remove “${stream.title}” from the history?`)) return;
+        if (!await confirm({ title: 'Remove from history?', message: `“${stream.title}” will be permanently removed.`, confirmLabel: 'Remove', danger: true })) return;
 
         setBusyId(stream.id);
-        setNotice(null);
 
         try {
             await adminApi.deleteLiveStream(stream.roomName);
-            setNotice({ tone: 'success', text: 'Removed.' });
+            notify({ tone: 'success', text: 'Removed.' });
             await query.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'Could not remove that record.' });
+            notify({ tone: 'error', text: err?.message || 'Could not remove that record.' });
         } finally {
             setBusyId(null);
         }
@@ -85,11 +85,6 @@ export default function AdminLiveStreams() {
                 ))}
             </div>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {query.error ? (
                 <ErrorState error={query.error} onRetry={query.refetch} />

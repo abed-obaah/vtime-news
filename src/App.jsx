@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Outlet, Link } from 'react-router-dom';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { SiteProvider } from '@/contexts/SiteContext';
+import { FeedbackProvider } from '@/contexts/FeedbackContext';
 import ScrollToTop from '@/components/ScrollToTop';
 import { RequireAdmin, RequireAuth, RedirectIfAuthenticated } from '@/components/RouteGuards';
 
@@ -82,6 +83,7 @@ export default function App() {
             <ThemeProvider>
                 <AuthProvider>
                     <SiteProvider>
+                    <FeedbackProvider>
                         <ScrollToTop />
                         <Routes>
                             {/* Public routes with header/footer */}
@@ -183,6 +185,7 @@ export default function App() {
                                 <Route path="feedback" element={<AdminFeedback />} />
                             </Route>
                         </Routes>
+                    </FeedbackProvider>
                     </SiteProvider>
                 </AuthProvider>
             </ThemeProvider>

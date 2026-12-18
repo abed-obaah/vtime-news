@@ -3,7 +3,8 @@ import { Bug, CheckCircle, Lightbulb, MessageCircle, MessageSquare, Send, Trash2
 import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { formatRelativeDate } from '@/utils/helpers';
-import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { useConfirm, useToast } from '@/contexts/FeedbackContext';
 
 const TABS = [
     { id: 'all', label: 'All' },
@@ -19,12 +20,13 @@ const TYPE_COLORS = {
 };
 
 export default function AdminFeedback() {
+    const confirm = useConfirm();
     const [status, setStatus] = useState('all');
     const [page, setPage] = useState(1);
     const [replyId, setReplyId] = useState(null);
     const [replyText, setReplyText] = useState('');
     const [busyId, setBusyId] = useState(null);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     const query = useApi(() => adminApi.feedback({ status, per_page: 25, page }), [status, page]);
 
@@ -36,31 +38,29 @@ export default function AdminFeedback() {
         const text = replyText.trim();
 
         if (text.length < 2) {
-            setNotice({ tone: 'error', text: 'Write a response first.' });
+            notify({ tone: 'error', text: 'Write a response first.' });
             return;
         }
 
         setBusyId(item.id);
-        setNotice(null);
 
         try {
             await adminApi.replyFeedback(item.id, text);
             setReplyId(null);
             setReplyText('');
-            setNotice({ tone: 'success', text: 'Response saved and the item marked resolved.' });
+            notify({ tone: 'success', text: 'Response saved and the item marked resolved.' });
             await query.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That reply could not be saved.' });
+            notify({ tone: 'error', text: err?.message || 'That reply could not be saved.' });
         } finally {
             setBusyId(null);
         }
     };
 
     const act = async (item, action) => {
-        if (action === 'delete' && !window.confirm('Delete this message?')) return;
+        if (action === 'delete' && !await confirm({ title: 'Delete this message?', message: 'This can’t be undone.', danger: true })) return;
 
         setBusyId(item.id);
-        setNotice(null);
 
         try {
             if (action === 'resolve') await adminApi.resolveFeedback(item.id);
@@ -68,7 +68,7 @@ export default function AdminFeedback() {
 
             await query.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That action failed.' });
+            notify({ tone: 'error', text: err?.message || 'That action failed.' });
         } finally {
             setBusyId(null);
         }
@@ -100,11 +100,6 @@ export default function AdminFeedback() {
                 ))}
             </div>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {query.error ? (
                 <ErrorState error={query.error} onRetry={query.refetch} />

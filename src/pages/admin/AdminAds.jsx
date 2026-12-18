@@ -3,7 +3,8 @@ import { MonitorPlay, Pencil, Plus, ToggleLeft, ToggleRight, Trash2, X } from 'l
 import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { formatNumber } from '@/utils/helpers';
-import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { useConfirm, useToast } from '@/contexts/FeedbackContext';
 
 const PLACEMENTS = {
     sidebar: 'Sidebar',
@@ -34,6 +35,7 @@ const EMPTY = {
 };
 
 export default function AdminAds() {
+    const confirm = useConfirm();
     const ads = useApi(() => adminApi.ads(), [], { initialData: [] });
 
     const [showForm, setShowForm] = useState(false);
@@ -41,7 +43,7 @@ export default function AdminAds() {
     const [editingId, setEditingId] = useState(null);
     const [saving, setSaving] = useState(false);
     const [busyId, setBusyId] = useState(null);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     const list = ads.data || [];
 
@@ -72,7 +74,6 @@ export default function AdminAds() {
     const submit = async (e) => {
         e.preventDefault();
         setSaving(true);
-        setNotice(null);
 
         const isNetwork = form.source === 'network';
 
@@ -107,20 +108,19 @@ export default function AdminAds() {
             setShowForm(false);
             setEditingId(null);
             setForm(EMPTY);
-            setNotice({ tone: 'success', text: editingId ? 'Ad updated.' : 'Ad created.' });
+            notify({ tone: 'success', text: editingId ? 'Ad updated.' : 'Ad created.' });
             await ads.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That ad could not be saved.' });
+            notify({ tone: 'error', text: err?.message || 'That ad could not be saved.' });
         } finally {
             setSaving(false);
         }
     };
 
     const act = async (ad, action) => {
-        if (action === 'delete' && !window.confirm(`Delete “${ad.title}”?`)) return;
+        if (action === 'delete' && !await confirm({ title: `Delete “${ad.title}”?`, message: 'The ad stops showing immediately.', danger: true })) return;
 
         setBusyId(ad.id);
-        setNotice(null);
 
         try {
             if (action === 'toggle') await adminApi.toggleAd(ad.id);
@@ -128,7 +128,7 @@ export default function AdminAds() {
 
             await ads.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That action failed.' });
+            notify({ tone: 'error', text: err?.message || 'That action failed.' });
         } finally {
             setBusyId(null);
         }
@@ -153,11 +153,6 @@ export default function AdminAds() {
                 </button>
             </div>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {showForm && (
                 <form onSubmit={submit} className="bg-white dark:bg-surface-dark-alt rounded-xl border border-border dark:border-border-dark p-5 mb-6 space-y-4">

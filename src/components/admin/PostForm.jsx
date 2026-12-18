@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronDown, Circle, Clock, ExternalLink, X } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { countWords, splitParagraphs } from '@/lib/articleHtml';
 import { formatDateTime } from '@/utils/helpers';
-import { Notice, Spinner } from '@/components/ui/States';
+import { Spinner } from '@/components/ui/States';
 import ImageUploadField from '@/components/ui/ImageUploadField';
 import StoryEditor from '@/components/admin/StoryEditor';
+import { useConfirm } from '@/contexts/FeedbackContext';
 
 const EMPTY = {
     title: '',
@@ -97,7 +98,9 @@ function GrowingText({ className = '', ...props }) {
  * @param {Function} onSubmit  async ({ payload, status }) => saved story, or null if it failed.
  *                             No status means "save it where it is".
  */
-export default function PostForm({ post = null, onSubmit, submitting, notice, onDismissNotice }) {
+export default function PostForm({ post = null, onSubmit, submitting }) {
+    const confirm = useConfirm();
+    const navigate = useNavigate();
     const { data: categories } = useApi(() => adminApi.categories(), [], { initialData: [] });
 
     const [form, setForm] = useState(() => (post ? fromPost(post) : EMPTY));
@@ -191,8 +194,11 @@ export default function PostForm({ post = null, onSubmit, submitting, notice, on
                 <div className="min-h-16 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 lg:px-6 py-2.5">
                     <Link
                         to={isPending ? '/onlyadmindashboard/moderation' : '/onlyadmindashboard/posts'}
-                        onClick={(e) => {
-                            if (isDirty && !window.confirm('Leave without saving your changes?')) e.preventDefault();
+                        onClick={async (e) => {
+                            if (!isDirty) return;
+                            e.preventDefault();
+                            const to = e.currentTarget.getAttribute('href');
+                            if (await confirm({ title: 'Leave without saving?', message: 'Your changes to this story will be lost.', confirmLabel: 'Leave', cancelLabel: 'Keep editing', danger: true })) navigate(to);
                         }}
                         className="p-2 -ml-2 rounded-lg text-text-secondary dark:text-text-muted hover:bg-surface-alt dark:hover:bg-surface-dark"
                         aria-label={isPending ? 'Back to moderation' : 'Back to posts'}
@@ -232,12 +238,6 @@ export default function PostForm({ post = null, onSubmit, submitting, notice, on
                         </button>
                     </div>
                 </div>
-
-                {notice && (
-                    <div className="px-4 lg:px-6">
-                        <Notice tone={notice.tone} onDismiss={onDismissNotice}>{notice.text}</Notice>
-                    </div>
-                )}
             </div>
 
             <div className="grid xl:grid-cols-[minmax(0,1fr)_19rem]">
@@ -416,8 +416,8 @@ export default function PostForm({ post = null, onSubmit, submitting, notice, on
                             <button
                                 type="button"
                                 disabled={submitting}
-                                onClick={() => {
-                                    if (!isLive || window.confirm('Take this story off the site and move it to drafts?')) submit('draft');
+                                onClick={async () => {
+                                    if (!isLive || await confirm({ title: 'Unpublish this story?', message: 'It comes off the site and moves to drafts. You can publish it again later.', confirmLabel: 'Unpublish', danger: true })) submit('draft');
                                 }}
                                 className={quietButton}
                             >

@@ -5,7 +5,8 @@ import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { money, planDay } from '@/lib/plan';
 import PlanPass from '@/components/admin/PlanPass';
-import { ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { useToast } from '@/contexts/FeedbackContext';
 
 /** The monthly plan: what it covers, when it runs out, and how to pay. */
 export default function AdminSubscription() {
@@ -19,18 +20,17 @@ export default function AdminSubscription() {
     // Wait for the payment check, so the plan shown already includes it.
     const plan = useApi(() => adminApi.subscription(), [], { enabled: !checking });
     const [opening, setOpening] = useState(false);
-    const [notice, setNotice] = useState(
-        cancelled ? { tone: 'info', text: 'Payment cancelled. Nothing was charged.' } : null
-    );
+    const notify = useToast();
 
     useEffect(() => {
         if (returnedStatus) setParams({}, { replace: true });
+        if (cancelled) notify({ tone: 'info', text: 'Payment cancelled. Nothing was charged.' });
         if (!returnedRef || cancelled) return;
 
         adminApi
             .verifySubscription(returnedRef)
             .then((result) => {
-                setNotice(
+                notify(
                     result.paid
                         ? { tone: 'success', text: 'Payment received. RSS imports and the forex calendar are on.' }
                         : {
@@ -39,19 +39,18 @@ export default function AdminSubscription() {
                           }
                 );
             })
-            .catch((err) => setNotice({ tone: 'error', text: err?.message || 'We could not check this payment.' }))
+            .catch((err) => notify({ tone: 'error', text: err?.message || 'We could not check this payment.' }))
             .finally(() => setChecking(false));
-    }, [returnedRef, returnedStatus, cancelled, setParams]);
+    }, [returnedRef, returnedStatus, cancelled, setParams, notify]);
 
     const pay = async () => {
         setOpening(true);
-        setNotice(null);
 
         try {
             const { link } = await adminApi.startSubscriptionCheckout();
             window.location.assign(link);
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'The payment page could not be opened.' });
+            notify({ tone: 'error', text: err?.message || 'The payment page could not be opened.' });
             setOpening(false);
         }
     };
@@ -66,11 +65,6 @@ export default function AdminSubscription() {
                 without it.
             </p>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {checking ? (
                 <LoadingState label="Checking your payment…" />

@@ -4,8 +4,9 @@ import { CheckCircle, Flag, MessageSquare, Trash2, XCircle } from 'lucide-react'
 import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { formatRelativeDate } from '@/utils/helpers';
-import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
 import Tooltip from '@/components/ui/Tooltip';
+import { useConfirm, useToast } from '@/contexts/FeedbackContext';
 
 const TABS = [
     { id: 'all', label: 'All' },
@@ -23,10 +24,11 @@ const STATUS_COLORS = {
 };
 
 export default function AdminComments() {
+    const confirm = useConfirm();
     const [status, setStatus] = useState('all');
     const [page, setPage] = useState(1);
     const [busyId, setBusyId] = useState(null);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     const query = useApi(() => adminApi.comments({ status, per_page: 25, page }), [status, page]);
     const counts = useApi(() => adminApi.commentCounts(), [], { initialData: null });
@@ -38,19 +40,18 @@ export default function AdminComments() {
     const reload = () => Promise.all([query.refetch(), counts.refetch()]);
 
     const act = async (comment, action) => {
-        if (action === 'delete' && !window.confirm('Delete this comment and its replies?')) return;
+        if (action === 'delete' && !await confirm({ title: 'Delete this comment?', message: 'Its replies will be deleted too.', danger: true })) return;
 
         setBusyId(comment.id);
-        setNotice(null);
 
         try {
             if (action === 'delete') await adminApi.deleteComment(comment.id);
             else await adminApi.updateComment(comment.id, action);
 
-            setNotice({ tone: 'success', text: `Comment ${action === 'delete' ? 'deleted' : action}.` });
+            notify({ tone: 'success', text: `Comment ${action === 'delete' ? 'deleted' : action}.` });
             await reload();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That action failed.' });
+            notify({ tone: 'error', text: err?.message || 'That action failed.' });
         } finally {
             setBusyId(null);
         }
@@ -93,11 +94,6 @@ export default function AdminComments() {
                 })}
             </div>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {query.error ? (
                 <ErrorState error={query.error} onRetry={query.refetch} />

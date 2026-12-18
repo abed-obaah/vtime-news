@@ -6,7 +6,8 @@ import {
 import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { formatNumber, formatRelativeDate } from '@/utils/helpers';
-import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { useConfirm, useToast } from '@/contexts/FeedbackContext';
 
 const STATUS_TABS = [
     { id: 'all', label: 'All' },
@@ -26,6 +27,7 @@ const STATUS_COLORS = {
 };
 
 export default function AdminPosts() {
+    const confirm = useConfirm();
     const [searchParams, setSearchParams] = useSearchParams();
 
     const status = searchParams.get('status') || 'all';
@@ -33,7 +35,7 @@ export default function AdminPosts() {
     const [debounced, setDebounced] = useState(search);
     const [page, setPage] = useState(1);
     const [busyId, setBusyId] = useState(null);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     // Debounce the search box so we aren't querying on every keystroke.
     useEffect(() => {
@@ -68,12 +70,11 @@ export default function AdminPosts() {
     };
 
     const act = async (post, action) => {
-        if (action === 'delete' && !window.confirm(`Delete “${post.title}”? This can't be undone from the panel.`)) {
+        if (action === 'delete' && !await confirm({ title: 'Delete this story?', message: `“${post.title}” will be removed. This can’t be undone from the panel.`, confirmLabel: 'Delete story', danger: true })) {
             return;
         }
 
         setBusyId(post.id);
-        setNotice(null);
 
         try {
             if (action === 'publish') await adminApi.publishPost(post.id);
@@ -81,10 +82,10 @@ export default function AdminPosts() {
             else if (action === 'unpublish') await adminApi.unpublishPost(post.id);
             else if (action === 'delete') await adminApi.deletePost(post.id);
 
-            setNotice({ tone: 'success', text: `“${post.title}” updated.` });
+            notify({ tone: 'success', text: `“${post.title}” updated.` });
             await reload();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That action failed.' });
+            notify({ tone: 'error', text: err?.message || 'That action failed.' });
         } finally {
             setBusyId(null);
         }
@@ -150,11 +151,6 @@ export default function AdminPosts() {
                 })}
             </div>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {query.error ? (
                 <ErrorState error={query.error} onRetry={query.refetch} />

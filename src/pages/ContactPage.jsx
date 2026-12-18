@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Bug, Lightbulb, MessageSquare, Send } from 'lucide-react';
 import { publicApi } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
-import { Notice, Spinner } from '@/components/ui/States';
+import { Spinner } from '@/components/ui/States';
 import { useSeo } from '@/hooks/useSeo';
+import { useToast } from '@/contexts/FeedbackContext';
 
 const TYPES = [
     { id: 'feedback', label: 'General feedback', icon: MessageSquare },
@@ -32,13 +33,12 @@ export default function ContactPage() {
     });
 
     const [sending, setSending] = useState(false);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
     const submit = async (e) => {
         e.preventDefault();
-        setNotice(null);
         setSending(true);
 
         try {
@@ -51,9 +51,9 @@ export default function ContactPage() {
             });
 
             setForm((f) => ({ ...f, subject: '', message: '' }));
-            setNotice({ tone: 'success', text: 'Thanks — your message reached the newsroom.' });
+            notify({ tone: 'success', text: 'Thanks — your message reached the newsroom.' });
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'Your message could not be sent.' });
+            notify({ tone: 'error', text: err?.message || 'Your message could not be sent.' });
         } finally {
             setSending(false);
         }
@@ -75,11 +75,6 @@ export default function ContactPage() {
             </div>
 
             <form onSubmit={submit} className="bg-white dark:bg-surface-dark-alt rounded-2xl border border-border dark:border-border-dark p-6 sm:p-8 space-y-5">
-                {notice && (
-                    <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                        {notice.text}
-                    </Notice>
-                )}
 
                 <div>
                     <label className="block text-sm font-semibold text-text-primary dark:text-text-inverse mb-2">

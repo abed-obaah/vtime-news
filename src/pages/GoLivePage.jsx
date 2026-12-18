@@ -5,7 +5,8 @@ import { Mic, MicOff, Radio, Users, Video, VideoOff } from 'lucide-react';
 import { useSite } from '@/contexts/SiteContext';
 import { useSeo } from '@/hooks/useSeo';
 import { liveApi, normalizeError } from '@/lib/api';
-import { Notice, Spinner } from '@/components/ui/States';
+import { Spinner } from '@/components/ui/States';
+import { useToast } from '@/contexts/FeedbackContext';
 
 export default function GoLivePage() {
     const navigate = useNavigate();
@@ -15,7 +16,7 @@ export default function GoLivePage() {
 
     const [form, setForm] = useState({ title: '', description: '', category_id: '' });
     const [stage, setStage] = useState('setup'); // setup -> connecting -> live -> ended
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
     const [camOn, setCamOn] = useState(true);
     const [micOn, setMicOn] = useState(true);
     const [viewerCount, setViewerCount] = useState(0);
@@ -41,7 +42,6 @@ export default function GoLivePage() {
 
     const goLive = async (e) => {
         e.preventDefault();
-        setNotice(null);
         setStage('connecting');
 
         try {
@@ -74,7 +74,7 @@ export default function GoLivePage() {
             await cleanupRoom();
             streamRef.current = null;
             setStage('setup');
-            setNotice({ tone: 'error', text: normalizeError(err).message || 'Could not start the broadcast. Check your camera/microphone permissions.' });
+            notify({ tone: 'error', text: normalizeError(err).message || 'Could not start the broadcast. Check your camera/microphone permissions.' });
         }
     };
 
@@ -144,11 +144,6 @@ export default function GoLivePage() {
                 Broadcast breaking news live from your camera and microphone.
             </p>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {(stage === 'connecting' || stage === 'live') && (
                 <div className="relative bg-black rounded-xl overflow-hidden mb-5 aspect-video">

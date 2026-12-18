@@ -6,7 +6,8 @@ import { useSeo } from '@/hooks/useSeo';
 import { publicApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { PostCardMedium } from '@/components/ui/PostCard';
-import { CardSkeleton, EmptyState, ErrorState, Notice, Spinner } from '@/components/ui/States';
+import { CardSkeleton, EmptyState, ErrorState, Spinner } from '@/components/ui/States';
+import { useToast } from '@/contexts/FeedbackContext';
 
 export default function DashboardPage() {
     const { user, updateProfile } = useAuth();
@@ -139,16 +140,15 @@ function ProfileForm({ user, updateProfile }) {
         password: '',
     });
     const [saving, setSaving] = useState(false);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
 
     const submit = async (e) => {
         e.preventDefault();
-        setNotice(null);
 
         if (form.password && form.password.length < 6) {
-            setNotice({ tone: 'error', text: 'A new password needs at least 6 characters.' });
+            notify({ tone: 'error', text: 'A new password needs at least 6 characters.' });
             return;
         }
 
@@ -171,9 +171,9 @@ function ProfileForm({ user, updateProfile }) {
 
         if (result.success) {
             setForm((f) => ({ ...f, current_password: '', password: '' }));
-            setNotice({ tone: 'success', text: 'Profile updated.' });
+            notify({ tone: 'success', text: 'Profile updated.' });
         } else {
-            setNotice({ tone: 'error', text: result.error });
+            notify({ tone: 'error', text: result.error });
         }
     };
 
@@ -183,11 +183,6 @@ function ProfileForm({ user, updateProfile }) {
     return (
         <form onSubmit={submit} className="max-w-lg">
             <div className="bg-white dark:bg-surface-dark-alt rounded-xl border border-border dark:border-border-dark p-6 space-y-5">
-                {notice && (
-                    <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                        {notice.text}
-                    </Notice>
-                )}
 
                 <div>
                     <label className="block text-sm font-semibold text-text-primary dark:text-text-inverse mb-1.5">Name</label>

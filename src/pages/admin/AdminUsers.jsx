@@ -4,7 +4,8 @@ import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { formatRelativeDate } from '@/utils/helpers';
 import { useAuth } from '@/contexts/AuthContext';
-import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { useConfirm, useToast } from '@/contexts/FeedbackContext';
 
 const ROLE_COLORS = {
     admin: 'bg-primary/10 text-primary',
@@ -19,13 +20,14 @@ const STATUS_COLORS = {
 };
 
 export default function AdminUsers() {
+    const confirm = useConfirm();
     const { user: me } = useAuth();
 
     const [search, setSearch] = useState('');
     const [debounced, setDebounced] = useState('');
     const [page, setPage] = useState(1);
     const [busyId, setBusyId] = useState(null);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -46,14 +48,13 @@ export default function AdminUsers() {
 
     const changeRole = async (user, role) => {
         setBusyId(user.id);
-        setNotice(null);
 
         try {
             await adminApi.updateUser(user.id, { role });
-            setNotice({ tone: 'success', text: `${user.name} is now ${role === 'user' ? 'a reader' : `an ${role}`}.` });
+            notify({ tone: 'success', text: `${user.name} is now ${role === 'user' ? 'a reader' : `an ${role}`}.` });
             await query.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That change was rejected.' });
+            notify({ tone: 'error', text: err?.message || 'That change was rejected.' });
         } finally {
             setBusyId(null);
         }
@@ -62,36 +63,34 @@ export default function AdminUsers() {
     const toggleBan = async (user) => {
         const banning = user.status !== 'banned';
 
-        if (banning && !window.confirm(`Suspend ${user.name}? They will not be able to sign in or comment.`)) {
+        if (banning && !await confirm({ title: `Suspend ${user.name}?`, message: 'They will not be able to sign in or comment until reinstated.', confirmLabel: 'Suspend', danger: true })) {
             return;
         }
 
         setBusyId(user.id);
-        setNotice(null);
 
         try {
             await adminApi.updateUser(user.id, { status: banning ? 'banned' : 'active' });
-            setNotice({ tone: 'success', text: `${user.name} ${banning ? 'suspended' : 'reinstated'}.` });
+            notify({ tone: 'success', text: `${user.name} ${banning ? 'suspended' : 'reinstated'}.` });
             await query.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That change was rejected.' });
+            notify({ tone: 'error', text: err?.message || 'That change was rejected.' });
         } finally {
             setBusyId(null);
         }
     };
 
     const remove = async (user) => {
-        if (!window.confirm(`Delete ${user.name}? Their comments will be kept but unattributed.`)) return;
+        if (!await confirm({ title: `Delete ${user.name}?`, message: 'Their account is removed. Their comments are kept but no longer show their name.', confirmLabel: 'Delete user', danger: true })) return;
 
         setBusyId(user.id);
-        setNotice(null);
 
         try {
             await adminApi.deleteUser(user.id);
-            setNotice({ tone: 'success', text: `${user.name} deleted.` });
+            notify({ tone: 'success', text: `${user.name} deleted.` });
             await query.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That user could not be deleted.' });
+            notify({ tone: 'error', text: err?.message || 'That user could not be deleted.' });
         } finally {
             setBusyId(null);
         }
@@ -118,11 +117,6 @@ export default function AdminUsers() {
                 </div>
             </div>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {query.error ? (
                 <ErrorState error={query.error} onRetry={query.refetch} />

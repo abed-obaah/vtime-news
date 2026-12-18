@@ -9,10 +9,11 @@ import { formatDateTime, formatNumber } from '@/utils/helpers';
 import { PostCardMedium, PostCardSmall } from '@/components/ui/PostCard';
 import CommentSection from '@/components/ui/CommentSection';
 import AdBanner from '@/components/ui/AdBanner';
-import { ErrorState, LoadingState, Notice } from '@/components/ui/States';
+import { ErrorState, LoadingState } from '@/components/ui/States';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSeo } from '@/hooks/useSeo';
 import { splitParagraphs } from '@/lib/articleHtml';
+import { useToast } from '@/contexts/FeedbackContext';
 
 export default function ArticlePage() {
     const { slug } = useParams();
@@ -32,7 +33,7 @@ export default function ArticlePage() {
     const [userRating, setUserRating] = useState(0);
     const [rating, setRating] = useState(0);
     const [busy, setBusy] = useState(false);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
     const [copied, setCopied] = useState(false);
     const [commentCount, setCommentCount] = useState(0);
     const [seededId, setSeededId] = useState(null);
@@ -48,7 +49,6 @@ export default function ArticlePage() {
         setLikes(post.likes ?? 0);
         setRating(post.rating ?? 0);
         setCommentCount(post.commentsCount ?? 0);
-        setNotice(null);
         setCopied(false);
     }
 
@@ -79,9 +79,9 @@ export default function ArticlePage() {
     );
 
     const requireSignIn = useCallback(() => {
-        setNotice({ tone: 'info', text: 'Sign in to like, save and rate stories.' });
+        notify({ tone: 'info', text: 'Sign in to like, save and rate stories.' });
         return false;
-    }, []);
+    }, [notify]);
 
     const toggleLike = async () => {
         if (!isAuthenticated) return requireSignIn();
@@ -93,7 +93,7 @@ export default function ArticlePage() {
             setLiked(result.liked);
             setLikes(result.likes);
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'Could not register that.' });
+            notify({ tone: 'error', text: err?.message || 'Could not register that.' });
         } finally {
             setBusy(false);
         }
@@ -107,9 +107,9 @@ export default function ArticlePage() {
         try {
             const result = await publicApi.toggleBookmark(post.slug);
             setSaved(result.saved);
-            setNotice({ tone: 'success', text: result.saved ? 'Saved to your dashboard.' : 'Removed from saved.' });
+            notify({ tone: 'success', text: result.saved ? 'Saved to your dashboard.' : 'Removed from saved.' });
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'Could not save that.' });
+            notify({ tone: 'error', text: err?.message || 'Could not save that.' });
         } finally {
             setBusy(false);
         }
@@ -124,9 +124,9 @@ export default function ArticlePage() {
             const result = await publicApi.ratePost(post.slug, value);
             setUserRating(result.yourRating);
             setRating(result.rating);
-            setNotice({ tone: 'success', text: 'Thanks for rating this story.' });
+            notify({ tone: 'success', text: 'Thanks for rating this story.' });
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'Could not save your rating.' });
+            notify({ tone: 'error', text: err?.message || 'Could not save your rating.' });
         } finally {
             setBusy(false);
         }
@@ -140,7 +140,7 @@ export default function ArticlePage() {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch {
-            setNotice({ tone: 'info', text: url });
+            notify({ tone: 'info', text: `Copy this link: ${url}` });
         }
     };
 
@@ -283,11 +283,6 @@ export default function ArticlePage() {
 
                     {/* Engagement */}
                     <div className="mt-8 p-5 bg-surface-alt dark:bg-surface-dark-alt rounded-xl border border-border dark:border-border-dark">
-                        {notice && (
-                            <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                                {notice.text}
-                            </Notice>
-                        )}
 
                         <div className="flex flex-wrap items-center justify-between gap-4">
                             <div className="flex items-center gap-4">

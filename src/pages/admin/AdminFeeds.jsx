@@ -6,7 +6,8 @@ import { adminApi, publicApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { formatRelativeDate } from '@/utils/helpers';
 import PlanPaused from '@/components/admin/PlanPaused';
-import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { useConfirm, useToast } from '@/contexts/FeedbackContext';
 
 const EMPTY_FORM = {
     name: '',
@@ -22,6 +23,7 @@ const EMPTY_FORM = {
  * feed the moderation queue.
  */
 export default function AdminFeeds() {
+    const confirm = useConfirm();
     const feeds = useApi(() => adminApi.feeds(), [], { initialData: [] });
     const { data: categories } = useApi(() => adminApi.categories(), [], { initialData: [] });
     const { data: features } = useApi(() => publicApi.features());
@@ -32,7 +34,7 @@ export default function AdminFeeds() {
     const [saving, setSaving] = useState(false);
     const [busyId, setBusyId] = useState(null);
     const [fetchingAll, setFetchingAll] = useState(false);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     const list = feeds.data || [];
 
@@ -49,7 +51,6 @@ export default function AdminFeeds() {
     const addFeed = async (e) => {
         e.preventDefault();
         setSaving(true);
-        setNotice(null);
 
         try {
             await adminApi.createFeed({
@@ -62,37 +63,36 @@ export default function AdminFeeds() {
             });
 
             resetForm();
-            setNotice({ tone: 'success', text: 'Feed added. Pull it now to fill the queue.' });
+            notify({ tone: 'success', text: 'Feed added. Pull it now to fill the queue.' });
             await feeds.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That feed could not be added.' });
+            notify({ tone: 'error', text: err?.message || 'That feed could not be added.' });
         } finally {
             setSaving(false);
         }
     };
 
     const act = async (feed, action) => {
-        if (action === 'delete' && !window.confirm(`Remove “${feed.name}”? Stories already imported are kept.`)) {
+        if (action === 'delete' && !await confirm({ title: `Remove “${feed.name}”?`, message: 'Stories already imported from this feed are kept.', confirmLabel: 'Remove feed', danger: true })) {
             return;
         }
 
         setBusyId(feed.id);
-        setNotice(null);
 
         try {
             if (action === 'toggle') {
                 await adminApi.toggleFeed(feed.id);
             } else if (action === 'fetch') {
                 const result = await adminApi.fetchFeed(feed.id);
-                setNotice({ tone: 'success', text: `${feed.name}: ${result.message}` });
+                notify({ tone: 'success', text: `${feed.name}: ${result.message}` });
             } else if (action === 'delete') {
                 await adminApi.deleteFeed(feed.id);
-                setNotice({ tone: 'success', text: `${feed.name} removed.` });
+                notify({ tone: 'success', text: `${feed.name} removed.` });
             }
 
             await feeds.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That action failed.' });
+            notify({ tone: 'error', text: err?.message || 'That action failed.' });
         } finally {
             setBusyId(null);
         }
@@ -104,7 +104,7 @@ export default function AdminFeeds() {
             await adminApi.updateFeed(feed.id, { auto_publish: !feed.autoPublish });
             await feeds.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'Could not change that setting.' });
+            notify({ tone: 'error', text: err?.message || 'Could not change that setting.' });
         } finally {
             setBusyId(null);
         }
@@ -112,14 +112,13 @@ export default function AdminFeeds() {
 
     const fetchAll = async () => {
         setFetchingAll(true);
-        setNotice(null);
 
         try {
             const result = await adminApi.fetchAllFeeds();
-            setNotice({ tone: 'success', text: result.message });
+            notify({ tone: 'success', text: result.message });
             await feeds.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'Could not reach the feeds.' });
+            notify({ tone: 'error', text: err?.message || 'Could not reach the feeds.' });
         } finally {
             setFetchingAll(false);
         }
@@ -162,11 +161,6 @@ export default function AdminFeeds() {
 
             {paused && <PlanPaused feature="RSS imports are" />}
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {showForm && (
                 <form

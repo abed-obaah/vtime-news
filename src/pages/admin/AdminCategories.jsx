@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { Check, FolderOpen, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { adminApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
-import { EmptyState, ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { EmptyState, ErrorState, LoadingState, Spinner } from '@/components/ui/States';
+import { useConfirm, useToast } from '@/contexts/FeedbackContext';
 
 const EMPTY = { name: '', slug: '', color: '#3B82F6', description: '' };
 
 export default function AdminCategories() {
+    const confirm = useConfirm();
     const categories = useApi(() => adminApi.categories(), [], { initialData: [] });
 
     const [showForm, setShowForm] = useState(false);
@@ -15,7 +17,7 @@ export default function AdminCategories() {
     const [editForm, setEditForm] = useState(EMPTY);
     const [busyId, setBusyId] = useState(null);
     const [saving, setSaving] = useState(false);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     const list = categories.data || [];
 
@@ -26,7 +28,6 @@ export default function AdminCategories() {
     const add = async (e) => {
         e.preventDefault();
         setSaving(true);
-        setNotice(null);
 
         try {
             await adminApi.createCategory({
@@ -38,10 +39,10 @@ export default function AdminCategories() {
 
             setForm(EMPTY);
             setShowForm(false);
-            setNotice({ tone: 'success', text: 'Category added.' });
+            notify({ tone: 'success', text: 'Category added.' });
             await categories.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That category could not be added.' });
+            notify({ tone: 'error', text: err?.message || 'That category could not be added.' });
         } finally {
             setSaving(false);
         }
@@ -59,7 +60,6 @@ export default function AdminCategories() {
 
     const saveEdit = async (cat) => {
         setBusyId(cat.id);
-        setNotice(null);
 
         try {
             await adminApi.updateCategory(cat.id, {
@@ -70,29 +70,28 @@ export default function AdminCategories() {
             });
 
             setEditingId(null);
-            setNotice({ tone: 'success', text: 'Category updated.' });
+            notify({ tone: 'success', text: 'Category updated.' });
             await categories.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That change could not be saved.' });
+            notify({ tone: 'error', text: err?.message || 'That change could not be saved.' });
         } finally {
             setBusyId(null);
         }
     };
 
     const remove = async (cat) => {
-        if (!window.confirm(`Delete “${cat.name}”? Its ${cat.postsCount ?? 0} stories stay, but lose their section.`)) {
+        if (!await confirm({ title: `Delete “${cat.name}”?`, message: `Its ${cat.postsCount ?? 0} stories stay on the site but lose their section.`, danger: true })) {
             return;
         }
 
         setBusyId(cat.id);
-        setNotice(null);
 
         try {
             await adminApi.deleteCategory(cat.id);
-            setNotice({ tone: 'success', text: `${cat.name} deleted.` });
+            notify({ tone: 'success', text: `${cat.name} deleted.` });
             await categories.refetch();
         } catch (err) {
-            setNotice({ tone: 'error', text: err?.message || 'That category could not be deleted.' });
+            notify({ tone: 'error', text: err?.message || 'That category could not be deleted.' });
         } finally {
             setBusyId(null);
         }
@@ -119,11 +118,6 @@ export default function AdminCategories() {
                 </button>
             </div>
 
-            {notice && (
-                <Notice tone={notice.tone} onDismiss={() => setNotice(null)}>
-                    {notice.text}
-                </Notice>
-            )}
 
             {showForm && (
                 <form onSubmit={add} className="bg-white dark:bg-surface-dark-alt rounded-xl border border-border dark:border-border-dark p-5 mb-6">

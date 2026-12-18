@@ -2,25 +2,25 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminApi, normalizeError } from '@/lib/api';
 import PostForm from '@/components/admin/PostForm';
+import { useToast } from '@/contexts/FeedbackContext';
 
 export default function CreatePost() {
     const navigate = useNavigate();
     const [submitting, setSubmitting] = useState(false);
-    const [notice, setNotice] = useState(null);
+    const notify = useToast();
 
     const handleSubmit = async ({ payload, status }) => {
         if (!payload.title || payload.title.length < 3) {
-            setNotice({ tone: 'error', text: 'Give the story a headline first.' });
+            notify({ tone: 'error', text: 'Give the story a headline first.' });
             return null;
         }
 
         if (!payload.content?.trim()) {
-            setNotice({ tone: 'error', text: 'The story needs a body before it can be saved.' });
+            notify({ tone: 'error', text: 'The story needs a body before it can be saved.' });
             return null;
         }
 
         setSubmitting(true);
-        setNotice(null);
 
         try {
             const result = await adminApi.createPost({ ...payload, status });
@@ -32,7 +32,7 @@ export default function CreatePost() {
 
             return result.data;
         } catch (err) {
-            setNotice({ tone: 'error', text: normalizeError(err).message });
+            notify({ tone: 'error', text: normalizeError(err).message });
             return null;
         } finally {
             setSubmitting(false);
@@ -43,8 +43,6 @@ export default function CreatePost() {
         <PostForm
             onSubmit={handleSubmit}
             submitting={submitting}
-            notice={notice}
-            onDismissNotice={() => setNotice(null)}
         />
     );
 }

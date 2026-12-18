@@ -35,7 +35,7 @@ export default defineConfig([
     rules: {
       'react-refresh/only-export-components': [
         'warn',
-        { allowExportNames: ['useAuth', 'useSite', 'useTheme'] },
+        { allowExportNames: ['useAuth', 'useSite', 'useTheme', 'useToast', 'useConfirm', 'usePrompt'] },
       ],
     },
   },

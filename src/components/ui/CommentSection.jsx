@@ -6,10 +6,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { publicApi } from '@/lib/api';
 import { useApi } from '@/hooks/useApi';
 import { ErrorState, LoadingState, Notice, Spinner } from '@/components/ui/States';
+import { useConfirm } from '@/contexts/FeedbackContext';
 
 const MAX_DEPTH = 3;
 
 function CommentItem({ comment, depth, slug, onChanged }) {
+    const confirm = useConfirm();
     const { isAuthenticated, user } = useAuth();
 
     const [likes, setLikes] = useState(comment.likes ?? 0);
@@ -71,7 +73,7 @@ function CommentItem({ comment, depth, slug, onChanged }) {
     };
 
     const remove = async () => {
-        if (!window.confirm('Delete this comment?')) return;
+        if (!await confirm({ title: 'Delete this comment?', message: 'It will be removed from the story for everyone.', danger: true })) return;
         setBusy(true);
         try {
             await publicApi.deleteComment(comment.id);
