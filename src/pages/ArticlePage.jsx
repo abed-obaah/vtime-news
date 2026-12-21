@@ -16,6 +16,12 @@ import { splitParagraphs } from '@/lib/articleHtml';
 import { preloadedPost } from '@/lib/preload';
 import { useToast } from '@/contexts/FeedbackContext';
 
+// Readers only see a view count once a story reaches this many.
+const MIN_PUBLIC_VIEWS = 1000;
+
+// Full articles imported under an open licence already open with their credit.
+const hasLicenceCredit = (content) => Boolean(content?.includes('creativecommons.org/licenses/'));
+
 export default function ArticlePage() {
     const { slug } = useParams();
     const { isAuthenticated } = useAuth();
@@ -243,11 +249,15 @@ export default function ArticlePage() {
                             <span>{formatDateTime(post.publishedAt)}</span>
                             <span>·</span>
                             <span className="flex items-center gap-1"><Clock size={14} />{post.readTime} min read</span>
-                            <span>·</span>
-                            <span className="flex items-center gap-1"><Eye size={14} />{formatNumber(post.views)} views</span>
+                            {post.views >= MIN_PUBLIC_VIEWS && (
+                                <>
+                                    <span>·</span>
+                                    <span className="flex items-center gap-1"><Eye size={14} />{formatNumber(post.views)} views</span>
+                                </>
+                            )}
                         </div>
 
-                        {post.source === 'rss' && post.sourceUrl && (
+                        {post.source === 'rss' && post.sourceUrl && !hasLicenceCredit(post.content) && (
                             <p className="mt-4 text-xs text-text-muted">
                                 Originally reported by {post.sourceName || 'a wire partner'} —{' '}
                                 <a
